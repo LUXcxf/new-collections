@@ -108,6 +108,9 @@
   "newTabEmptyMessage": {
     "message": "Import collections"
   },
+  "noMatchingTabs": {
+    "message": "No matching tabs"
+  },
   "oneResult": {
     "message": "One result"
   },
@@ -187,6 +190,12 @@
         "content": "$1"
       }
     }
+  },
+  "searchTabs": {
+    "message": "Search tabs by title or URL"
+  },
+  "selectMatchingTabs": {
+    "message": "Select all matching tabs"
   },
   "selectTabs": {
     "message": "Select Tabs"

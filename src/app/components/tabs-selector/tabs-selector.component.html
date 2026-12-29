@@ -9,25 +9,48 @@
           <mat-checkbox
             color="primary"
             tabIndex="-1"
-            [checked]="allSelected$ | async"
-            [indeterminate]="someSelected$ | async"
-            (change)="selectAll($event.checked)"
+            [aria-label]="'selectMatchingTabs' | translate"
+            [checked]="allSelected()"
+            [indeterminate]="someSelected()"
+            [disabled]="!filteredTabs().length"
+            (change)="setVisibleSelection($event.checked ? filteredTabs() : [])"
             data-testid="tab-selector-select-all">
           </mat-checkbox>
         </div>
       </div>
+      <mat-form-field class="search-field" subscriptSizing="dynamic">
+        <mat-icon matPrefix>search</mat-icon>
+        <input
+          matInput
+          type="search"
+          autocomplete="off"
+          [attr.aria-label]="'searchTabs' | translate"
+          [placeholder]="'searchTabs' | translate"
+          [formField]="tabSelectorForm.search"
+          (keydown.enter)="$event.preventDefault()"
+          data-testid="tab-selector-search" />
+      </mat-form-field>
     </div>
     <div class="list-container">
       <mat-selection-list
-        [formField]="tabSelectorForm.list"
+        (selectionChange)="onSelectionChange($event)"
         data-testid="tab-selector-list">
         @let _groupClasses = groupClasses();
+        @let visibleTabs = filteredTabs();
 
-        @for (tab of tabs(); track tab.id) {
+        @for (tab of visibleTabs; track tab.id) {
+          @let group = _groupClasses.get(tab.groupId);
           <mat-list-option
             color="primary"
             [value]="tab"
-            [ngClass]="_groupClasses?.get(tab.id)">
+            [selected]="selectedTabs().has(tab)"
+            [ngClass]="group"
+            [class.prefix-group]="
+              group && visibleTabs[$index - 1]?.groupId !== tab.groupId
+            "
+            [class.suffix-group]="
+              group && visibleTabs[$index + 1]?.groupId !== tab.groupId
+            ">
             <div class="list-item">
               <nc-chip
                 [source]="tab.favIconUrl | favicon: tab.url"
@@ -43,6 +66,11 @@
           </mat-list-option>
         }
       </mat-selection-list>
+      @if (!filteredTabs().length) {
+        <p class="empty-message" role="status">
+          {{ 'noMatchingTabs' | translate }}
+        </p>
+      }
     </div>
   </mat-dialog-content>
   <mat-dialog-actions align="end">

@@ -1,9 +1,10 @@
+import { resolve } from 'node:path';
 import { Browser, launch, LaunchOptions, Page } from 'puppeteer';
 import { afterAll, beforeAll, expect, suite, test } from 'vitest';
 
 import { mockStorageArea } from '../mocks';
 
-const EXTENSION_PATH = './dist/new-collections';
+const EXTENSION_PATH = resolve('dist/new-collections');
 const NEW_TAB_MAIN_PAGE = 'new-tab/main';
 const NEW_TAB_SEARCH_PAGE = 'new-tab/search';
 const OPTIONS_PAGE = 'options';
@@ -125,21 +126,28 @@ suite('Browser', () => {
     const restoreGroupButton = await page.$('[data-testid=group-panel-0] [data-testid=group-action-restore]');
     await restoreGroupButton.click();
 
-    let pages = await browser.pages();
-    for (const [, page] of pages.entries()) {
-      await page.waitForNetworkIdle();
-    }
-
-    await page.waitForNetworkIdle();
+    // Newly restored tabs can share an empty URL until their first navigation commits.
+    await page.waitForFunction(async () => {
+      const tabs = await chrome.tabs.query({ currentWindow: true });
+      return tabs.filter((tab) => tab.groupId !== -1 && tab.url).length === 4;
+    });
 
     const addCollectionsButton = await page.$('[data-testid=add-collections]');
     await addCollectionsButton.click();
 
-    await page.waitForNetworkIdle();
-
+    await page.waitForSelector('[data-testid=tab-selector-list] .tab-group');
     const tabGroupsSelector = await page.$$('[data-testid=tab-selector-list] .tab-group');
-    expect(tabGroupsSelector.length).toBeGreaterThan(0);
     expect(tabGroupsSelector.length).toBe(4);
+
+    const search = await page.waitForSelector('[data-testid=tab-selector-search]');
+    await search.type('vscodium.com');
+    await search.press('Enter');
+    const matches = await page.$$('[data-testid=tab-selector-list] .tab-group');
+    expect(matches).toHaveLength(1);
+    expect(await matches[0].evaluate((tab) => tab.matches('.prefix-group.suffix-group'))).toBe(true);
+    await search.click({ count: 3 });
+    await search.press('Backspace');
+    expect(await page.$$('[data-testid=tab-selector-list] .tab-group')).toHaveLength(4);
 
     const selectAll = await page.$('[data-testid=tab-selector-select-all]');
     await selectAll.click();
@@ -152,13 +160,13 @@ suite('Browser', () => {
     const tabGroups = await page.$$('nc-timeline-element');
     expect(tabGroups.length).toBe(3);
 
-    pages = await browser.pages();
+    const pages = await browser.pages();
     for (const [, p] of pages.entries()) {
       if (p !== page) {
         await p.close();
       }
     }
-  });
+  }, 30_000);
 
   test('test search input results', async () => {
     const searchInput = await page.$('[data-testid=search-input]');
